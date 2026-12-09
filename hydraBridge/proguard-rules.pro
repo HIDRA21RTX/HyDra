@@ -3,13 +3,13 @@
 -keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*
 
 # ---- API pública que llama Sketchware ----
--keep public class com.hydra.bridge.HydraApi { public *; }
--keep public interface com.hydra.bridge.HydraCallback { *; }
--keep class com.hydra.bridge.HydraBridgeConfig { *; }
+-keep public class com.guchidevstudio.hydra.bridge.HydraApi { public *; }
+-keep public interface com.guchidevstudio.hydra.bridge.HydraCallback { *; }
+-keep class com.guchidevstudio.hydra.bridge.HydraBridgeConfig { *; }
 
 # ---- Modelos serializados por reflexión (Json.kt): todos los campos ----
--keepclassmembers class com.music.bitchord.data.** { <fields>; }
--keep @kotlinx.serialization.Serializable class com.music.bitchord.** { *; }
+-keepclassmembers class com.guchidevstudio.hydra.data.** { <fields>; }
+-keep @kotlinx.serialization.Serializable class com.guchidevstudio.hydra.** { *; }
 
 # ---- PoToken: el JavaScript del WebView llama a estos métodos ----
 -keepclassmembers class * {

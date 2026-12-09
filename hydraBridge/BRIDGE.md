@@ -1,7 +1,7 @@
-# hydra-bridge — datos de Metrolist + BitChord para Sketchware-Pro
+# hydra-bridge — GuChiDevStudio Hydra: datos para Sketchware-Pro
 
-Librería sin interfaz. Expone la capa de contenido de BitChord sobre la misma
-`innertubex` que usa Metrolist: búsqueda, home, artistas, álbumes, playlists,
+Librería sin interfaz. Expone la capa de contenido de YouTube Music sobre
+`innertubex`: búsqueda, home, artistas, álbumes, playlists,
 radio, URL de audio (con PoToken BotGuard) y letras de 14 proveedores
 (LrcLib, KuGou, BetterLyrics, SimpMusic, LyricsPlus, Unison, Genius, YouTube...).
 
@@ -14,7 +14,7 @@ Requiere que el repositorio GitHub sea público (raw.githubusercontent.com no si
    {"url": "https://raw.githubusercontent.com/HIDRA21RTX/HyDra/maven", "name": "HyDra"}
    ```
 2. Sketchware → proyecto → Library Manager → Local Library → Download (icono de descarga).
-3. Dependencia: `com.hydra:hydra-bridge:1.0.N` (N = número de la última ejecución verde; ver
+3. Dependencia: `com.guchidevstudio.hydra:hydra-bridge:1.0.N` (N = número de la última ejecución verde; ver
    `https://raw.githubusercontent.com/HIDRA21RTX/HyDra/maven/README.md`).
 4. Activar "Skip dependencies" no es necesario: el POM no declara ninguna.
 5. Sketchware descarga el AAR, lo dexa en el teléfono y crea
@@ -48,13 +48,13 @@ Requiere que el repositorio GitHub sea público (raw.githubusercontent.com no si
 
 En `onCreate`:
 ```java
-com.hydra.bridge.HydraApi.init(this);
-com.hydra.bridge.HydraApi.setLanguage("es");
+com.guchidevstudio.hydra.bridge.HydraApi.init(this);
+com.guchidevstudio.hydra.bridge.HydraApi.setLanguage("es");
 ```
 
 Buscar canciones y cargar un ListView con `listmap` (ArrayList<HashMap<String, Object>>):
 ```java
-com.hydra.bridge.HydraApi.search(edittext1.getText().toString(), "SONGS", new com.hydra.bridge.HydraCallback() {
+com.guchidevstudio.hydra.bridge.HydraApi.search(edittext1.getText().toString(), "SONGS", new com.guchidevstudio.hydra.bridge.HydraCallback() {
     @Override
     public void onResult(String json) {
         listmap = new Gson().fromJson(json, new TypeToken<ArrayList<HashMap<String, Object>>>(){}.getType());
@@ -73,12 +73,12 @@ En el adapter: `HashMap<String,Object> song = (HashMap<String,Object>) ((Map) li
 
 Reproducir:
 ```java
-com.hydra.bridge.HydraApi.stream(videoId, new com.hydra.bridge.HydraCallback() {
+com.guchidevstudio.hydra.bridge.HydraApi.stream(videoId, new com.guchidevstudio.hydra.bridge.HydraCallback() {
     @Override
     public void onResult(String json) {
         try {
             mp = new MediaPlayer();
-            com.hydra.bridge.HydraApi.setDataSource(getApplicationContext(), mp, json);
+            com.guchidevstudio.hydra.bridge.HydraApi.setDataSource(getApplicationContext(), mp, json);
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override public void onPrepared(MediaPlayer p) { p.start(); }
             });
@@ -94,7 +94,7 @@ com.hydra.bridge.HydraApi.stream(videoId, new com.hydra.bridge.HydraCallback() {
 });
 ```
 
-## 4. API completa (`com.hydra.bridge.HydraApi`, todo estático)
+## 4. API completa (`com.guchidevstudio.hydra.bridge.HydraApi`, todo estático)
 
 Todas las respuestas llegan en el hilo principal por `HydraCallback.onResult(String json)` / `onError(String)`.
 

@@ -86,13 +86,13 @@ jobs:
           fi
           cp -r hydraBridge/build/outputs/hydra-maven/. mvn/
           cd mvn
-          BASE=com/hydra/hydra-bridge
+          BASE=com/guchidevstudio/hydra/hydra-bridge
           VERSIONS=$(ls "$BASE" | grep -E '^[0-9]' | sort -V)
           LATEST=$(echo "$VERSIONS" | tail -1)
           {
             echo '<?xml version="1.0" encoding="UTF-8"?>'
             echo '<metadata>'
-            echo '  <groupId>com.hydra</groupId>'
+            echo '  <groupId>com.guchidevstudio.hydra</groupId>'
             echo '  <artifactId>hydra-bridge</artifactId>'
             echo '  <versioning>'
             echo "    <latest>$LATEST</latest>"
@@ -106,11 +106,11 @@ jobs:
           } > "$BASE/maven-metadata.xml"
           md5sum "$BASE/maven-metadata.xml" | cut -d' ' -f1 > "$BASE/maven-metadata.xml.md5"
           sha1sum "$BASE/maven-metadata.xml" | cut -d' ' -f1 > "$BASE/maven-metadata.xml.sha1"
-          printf '# Repositorio Maven de HyDra\n\nURL para Sketchware-Pro: https://raw.githubusercontent.com/%s/maven\n\nDependencia: com.hydra:hydra-bridge:%s\n' "$GITHUB_REPOSITORY" "$LATEST" > README.md
+          printf '# Repositorio Maven de HyDra\n\nURL para Sketchware-Pro: https://raw.githubusercontent.com/%s/maven\n\nDependencia: com.guchidevstudio.hydra:hydra-bridge:%s\n' "$GITHUB_REPOSITORY" "$LATEST" > README.md
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "hydra-bridge $LATEST"
           git push -q origin maven
-          echo "Publicado com.hydra:hydra-bridge:$LATEST" >> "$GITHUB_STEP_SUMMARY"
+          echo "Publicado com.guchidevstudio.hydra:hydra-bridge:$LATEST" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Logs del fallo
         if: failure()

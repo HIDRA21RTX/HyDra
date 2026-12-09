@@ -1,8 +1,8 @@
 # Reglas para el R8 de Sketchware (si el proyecto lo activa).
 -dontobfuscate
--keep public class com.hydra.bridge.HydraApi { public *; }
--keep public interface com.hydra.bridge.HydraCallback { *; }
--keepclassmembers class com.music.bitchord.data.** { <fields>; }
+-keep public class com.guchidevstudio.hydra.bridge.HydraApi { public *; }
+-keep public interface com.guchidevstudio.hydra.bridge.HydraCallback { *; }
+-keepclassmembers class com.guchidevstudio.hydra.data.** { <fields>; }
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
 -keep class org.mozilla.javascript.** { *; }
 -keep class org.schabi.newpipe.** { *; }

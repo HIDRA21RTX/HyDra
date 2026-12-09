@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 KEY = b"sketchwaresecure"
-VERSION = "1.0.9"
+VERSION = "1.0.10"
 LIB = "hydra-bridge-v" + VERSION + "-api26"
 LIBDIR = "/storage/emulated/0/.sketchware/libs/local_libs/" + LIB
 
@@ -33,7 +33,7 @@ def lib(t):
 now = time.strftime("%Y%m%d%H%M%S")
 project = {
     "custom_icon": False, "sc_ver_code": "1", "my_ws_name": "HyDraTest", "my_app_name": "HyDra Test",
-    "sc_ver_name": "1.0", "sc_id": "601", "my_sc_pkg_name": "com.hydra.test", "sketchware_ver": 150,
+    "sc_ver_name": "1.0", "sc_id": "601", "my_sc_pkg_name": "com.guchidevstudio.hydra.demo", "sketchware_ver": 150,
     "my_sc_reg_dt": now, "color_accent": -16740915.0, "color_primary": -16740915.0,
     "color_primary_dark": -16758849.0, "color_control_highlight": 536870912.0, "color_control_normal": -11677392.0,
 }
@@ -49,7 +49,7 @@ files = {
     "data/project_config": json.dumps({"min_sdk": "26", "target_sdk": "34"}).encode(),
     "data/permission": json.dumps(["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]).encode(),
     "data/local_library": json.dumps([{
-        "name": LIB, "packageName": "com.hydra.bridge",
+        "name": LIB, "packageName": "com.guchidevstudio.hydra.bridge",
         "jarPath": LIBDIR + "/classes.jar", "dexPath": LIBDIR + "/classes.dex",
         "manifestPath": LIBDIR + "/AndroidManifest.xml", "pgRulesPath": LIBDIR + "/proguard.txt",
         "assetsPath": LIBDIR + "/assets",

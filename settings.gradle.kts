@@ -60,7 +60,7 @@ if (useLocalInnerTubeX) {
     }
 }
 
-// Capa de datos (motor de contenido de BitChord sobre la innertubex de Metrolist).
+// Capa de datos (motor de contenido de Hydra sobre la innertubex de Hydra).
 include(":hydraData")
 // Puente sin interfaz para apps propias de Sketchware (HydraApi).
 include(":hydraBridge")

@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// HyDra :hydraData — capa de contenido (antes BitChord :shared), sin reproducción,
+// HyDra :hydraData — capa de contenido (antes Hydra :shared), sin reproducción,
 // sin Discord/Spotify/WebDAV/Listen Together/análisis ONNX: solo obtención de datos.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -12,7 +12,7 @@ val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").get()
 
 kotlin {
     android {
-        namespace = "com.music.bitchord.shared"
+        namespace = "com.guchidevstudio.hydra.data"
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }
@@ -34,7 +34,7 @@ kotlin {
                 api(libs.kotlinx.serialization.json)
                 api(libs.kotlinx.coroutines.core)
                 api("org.jsoup:jsoup:1.22.2")
-                // Misma innertubex que Metrolist: una sola copia de las clases en el DEX.
+                // Misma innertubex que Hydra: una sola copia de las clases en el DEX.
                 api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
                 compileOnly("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
             }

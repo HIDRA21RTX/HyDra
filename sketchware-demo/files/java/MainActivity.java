@@ -1,4 +1,4 @@
-package com.hydra.test;
+package com.guchidevstudio.hydra.demo;
 
 import android.app.Activity;
 import android.graphics.Color;
@@ -16,8 +16,8 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
-import com.hydra.bridge.HydraApi;
-import com.hydra.bridge.HydraCallback;
+import com.guchidevstudio.hydra.bridge.HydraApi;
+import com.guchidevstudio.hydra.bridge.HydraCallback;
 
 import org.json.JSONArray;
 import org.json.JSONObject;

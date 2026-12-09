@@ -10,10 +10,10 @@ import javax.inject.Inject
 
 /*
  * ============================================================================
- *  :hydraBridge — puente de datos sin interfaz (Metrolist + BitChord)
+ *  :hydraBridge — puente de datos sin interfaz (GuChiDevStudio)
  * ============================================================================
- *  Capa de contenido de BitChord (:bitchordShared) sobre la misma innertubex
- *  que usa Metrolist: búsqueda, home, artistas, álbumes, playlists, radio,
+ *  Capa de contenido de Hydra (:hydraData) sobre la misma innertubex
+ *  que usa Hydra: búsqueda, home, artistas, álbumes, playlists, radio,
  *  URL de stream con PoToken (WebView BotGuard) y letras de 14 proveedores.
  *
  *  Se compila como APLICACIÓN contenedora sin minificar: el APK resultante ya
@@ -38,13 +38,13 @@ run {
 }
 
 android {
-    namespace = "com.hydra.bridge"
+    namespace = "com.guchidevstudio.hydra.bridge"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.hydra.bridge.host"
+        applicationId = "com.guchidevstudio.hydra.bridge.host"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -55,7 +55,7 @@ android {
     buildTypes {
         release {
             // R8 sin ofuscar: elimina el código que el puente no alcanza y deja
-            // intactos los nombres (Sketchware llama a com.hydra.bridge.HydraApi).
+            // intactos los nombres (Sketchware llama a com.guchidevstudio.hydra.bridge.HydraApi).
             isMinifyEnabled = providers.gradleProperty("hydra.bridge.shrink").getOrElse("true").toBoolean()
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", r8PrintRules)
@@ -88,7 +88,7 @@ android {
 
 /*
  * NewPipeExtractor v0.26.3 resuelve la firma y el parámetro `n` de YouTube.
- * Su Utils.class se sustituye por la copia parcheada de BitChord
+ * Su Utils.class se sustituye por la copia parcheada de Hydra
  * (src/main/java/org/schabi/newpipe/extractor/utils/Utils.java): el jar se
  * re-empaqueta sin ella para que D8/R8 no vea la clase dos veces, y sus
  * dependencias transitivas se declaran a mano.
@@ -114,7 +114,7 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.androidx.annotation)
 
-    // Resolución de streams (mismo conjunto que la app BitChord).
+    // Resolución de streams (mismo conjunto que la app Hydra).
     implementation(files(newPipeExtractorStripped))
     implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
     implementation("org.jsoup:jsoup:1.22.2")
@@ -180,8 +180,8 @@ abstract class ExportBridgeTask : DefaultTask() {
         val api = javacRoot.get().asFile.walkTopDown()
             .filter { it.isFile && it.name.endsWith(".class") }
             .map { it.invariantSeparatorsPath to it }
-            .filter { (p, _) -> Regex(".*/(com/hydra/bridge/(HydraApi|HydraCallback)[^/]*\\.class)$").matches(p) }
-            .associate { (p, f) -> p.substring(p.indexOf("com/hydra/bridge/")) to f }
+            .filter { (p, _) -> Regex(".*/(com/guchidevstudio/hydra/bridge/(HydraApi|HydraCallback)[^/]*\\.class)$").matches(p) }
+            .associate { (p, f) -> p.substring(p.indexOf("com/guchidevstudio/hydra/bridge/")) to f }
         check(api.keys.any { it.endsWith("/HydraApi.class") }) { "No se encontró HydraApi.class bajo ${javacRoot.get().asFile}" }
         ZipOutputStream(File(lib, "classes.jar").outputStream().buffered()).use { out ->
             api.toSortedMap().forEach { (n, f) -> out.putNextEntry(ZipEntry(n)); out.write(f.readBytes()); out.closeEntry() }
@@ -217,7 +217,7 @@ val exportBridge by tasks.registering(ExportBridgeTask::class) {
  *  classes.jar con D8 en el dispositivo. Por eso el AAR lleva CLASES Java
  *  (no dex): R8 en modo --classfile recorta todo el grafo con la misma
  *  configuración que usó AGP y deja un único classes.jar sin dependencias.
- *    build/outputs/hydra-maven/com/hydra/hydra-bridge/<ver>/hydra-bridge-<ver>.{aar,pom}
+ *    build/outputs/hydra-maven/com/guchidevstudio/hydra/hydra-bridge/<ver>/hydra-bridge-<ver>.{aar,pom}
  * ============================================================================ */
 val hydraR8: Configuration by configurations.creating {
     isTransitive = true
@@ -261,7 +261,7 @@ abstract class MavenBridgeTask : DefaultTask() {
 
     @TaskAction
     fun publish() {
-        val group = "com.hydra"
+        val group = "com.guchidevstudio.hydra"
         val artifact = "hydra-bridge"
         val ver = version.get()
         val root = outDir.get().asFile.apply { deleteRecursively(); mkdirs() }
@@ -343,7 +343,7 @@ abstract class MavenBridgeTask : DefaultTask() {
             fun put(name: String, data: ByteArray) { out.putNextEntry(ZipEntry(name)); out.write(data); out.closeEntry() }
             put("AndroidManifest.xml", """
                 <?xml version="1.0" encoding="utf-8"?>
-                <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hydra.bridge">
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.guchidevstudio.hydra.bridge">
                     <uses-sdk android:minSdkVersion="26" />
                     <uses-permission android:name="android.permission.INTERNET" />
                     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -365,7 +365,7 @@ abstract class MavenBridgeTask : DefaultTask() {
               <version>$ver</version>
               <packaging>aar</packaging>
               <name>HyDra Bridge</name>
-              <description>Datos de Metrolist + BitChord (YouTube Music) para Sketchware-Pro. Sin dependencias: todo va en el AAR.</description>
+              <description>GuChiDevStudio Hydra: datos (YouTube Music) para Sketchware-Pro. Sin dependencias: todo va en el AAR.</description>
             </project>
         """.trimIndent() + "\n")
         listOf(aar, pom).forEach { f ->
