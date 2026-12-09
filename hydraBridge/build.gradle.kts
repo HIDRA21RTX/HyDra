@@ -1,8 +1,12 @@
 @file:Suppress("UnstableApiUsage")
 
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.ScopedArtifacts
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 
 /*
  * ============================================================================
@@ -22,6 +26,15 @@ import java.util.zip.ZipOutputStream
  */
 plugins {
     alias(libs.plugins.android.application)
+}
+
+// R8 de AGP imprime aquí su configuración completa (reglas propias + consumer
+// rules de todas las dependencias); publishBridgeMaven la reutiliza.
+val r8PrintedConfig = layout.buildDirectory.file("outputs/hydra/r8-full-config.txt").get().asFile
+val r8PrintRules = file("hydra-r8-print.pro")
+run {
+    val wanted = "-printconfiguration '${r8PrintedConfig.absolutePath.replace('\\', '/')}'\n"
+    if (!r8PrintRules.isFile || r8PrintRules.readText() != wanted) r8PrintRules.writeText(wanted)
 }
 
 android {
@@ -45,7 +58,7 @@ android {
             // intactos los nombres (Sketchware llama a com.hydra.bridge.HydraApi).
             isMinifyEnabled = providers.gradleProperty("hydra.bridge.shrink").getOrElse("true").toBoolean()
             isShrinkResources = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", r8PrintRules)
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -193,4 +206,186 @@ val exportBridge by tasks.registering(ExportBridgeTask::class) {
     apk.set(layout.buildDirectory.file("outputs/apk/release/hydraBridge-release.apk"))
     javacRoot.set(layout.buildDirectory.dir("intermediates/javac/release"))
     outDir.set(layout.buildDirectory.dir("outputs/hydra-bridge"))
+}
+
+/* ============================================================================
+ *  publishBridgeMaven: repositorio Maven para el descargador de Sketchware-Pro
+ * ============================================================================
+ *  Sketchware (DependencyResolver) baja el AAR, lo descomprime en
+ *  .sketchware/libs/local_libs/<artifact>-v<ver>-api<minSdk>/ y dexa su
+ *  classes.jar con D8 en el dispositivo. Por eso el AAR lleva CLASES Java
+ *  (no dex): R8 en modo --classfile recorta todo el grafo con la misma
+ *  configuración que usó AGP y deja un único classes.jar sin dependencias.
+ *    build/outputs/hydra-maven/com/hydra/hydra-bridge/<ver>/hydra-bridge-<ver>.{aar,pom}
+ * ============================================================================ */
+val hydraR8: Configuration by configurations.creating {
+    isTransitive = true
+    isCanBeConsumed = false
+}
+dependencies {
+    hydraR8("com.android.tools:r8:8.13.23")
+}
+
+abstract class MavenBridgeTask : DefaultTask() {
+    @get:InputFiles
+    abstract val allJars: ListProperty<RegularFile>
+
+    @get:InputFiles
+    abstract val allDirs: ListProperty<Directory>
+
+    @get:InputFile
+    abstract val apk: RegularFileProperty
+
+    @get:InputFiles
+    abstract val bootClasspath: ConfigurableFileCollection
+
+    /** Respaldo si el R8 que trae AGP no es visible desde el classpath del script. */
+    @get:Internal
+    abstract val r8Jars: ConfigurableFileCollection
+
+    @get:InputFile
+    abstract val r8Config: RegularFileProperty
+
+    @get:InputFile
+    abstract val keepRules: RegularFileProperty
+
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:OutputDirectory
+    abstract val outDir: DirectoryProperty
+
+    @get:Inject
+    abstract val execOps: org.gradle.process.ExecOperations
+
+    @TaskAction
+    fun publish() {
+        val group = "com.hydra"
+        val artifact = "hydra-bridge"
+        val ver = version.get()
+        val root = outDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val work = File(temporaryDir, "work").apply { deleteRecursively(); mkdirs() }
+
+        // 1) Entradas de programa: jars + directorios de clases (empaquetados).
+        val inputs = ArrayList<File>()
+        allDirs.get().forEachIndexed { i, d ->
+            val jar = File(work, "dir$i.jar")
+            ZipOutputStream(jar.outputStream().buffered()).use { out ->
+                d.asFile.walkTopDown().filter { it.isFile && it.name.endsWith(".class") }.forEach { f ->
+                    out.putNextEntry(ZipEntry(f.relativeTo(d.asFile).invariantSeparatorsPath)); out.write(f.readBytes()); out.closeEntry()
+                }
+            }
+            inputs += jar
+        }
+        allJars.get().forEach { inputs += it.asFile }
+
+        // 2) Configuración de AGP sin directivas de salida.
+        val dropped = listOf("-printconfiguration", "-printmapping", "-printseeds", "-printusage", "-dump", "-injars", "-outjars", "-libraryjars", "-applymapping")
+        val src = r8Config.get().asFile
+        check(src.isFile) { "Falta ${src.path}: assembleRelease debe correr con R8 (hydra.bridge.shrink=true)" }
+        val cfg = File(work, "r8.pro")
+        cfg.writeText(src.readLines().filterNot { l -> dropped.any { l.trimStart().startsWith(it) } }.joinToString("\n") + "\n-dontobfuscate\n-ignorewarnings\n")
+
+        val androidJar = bootClasspath.files.firstOrNull { it.name == "android.jar" } ?: error("android.jar no encontrado")
+        val r8Out = File(work, "r8-classes.jar")
+        val r8Cp = runCatching {
+            File(Class.forName("com.android.tools.r8.R8", false, javaClass.classLoader).protectionDomain.codeSource.location.toURI())
+        }.getOrNull()?.takeIf { it.isFile }?.path ?: r8Jars.files.joinToString(File.pathSeparator)
+        val args = listOf("-Xmx4g", "-cp", r8Cp, "com.android.tools.r8.R8",
+            "--release", "--classfile", "--min-api", "26", "--lib", androidJar.path,
+            "--pg-conf", cfg.path, "--output", r8Out.path) + inputs.map { it.path }
+        val argFile = File(work, "r8.args").apply { writeText(args.joinToString("\n") { "\"" + it.replace('\\', '/') + "\"" }) }
+        execOps.exec {
+            commandLine(File(System.getProperty("java.home"), "bin/java").path, "@" + argFile.path)
+        }.assertNormalExitValue()
+
+        // 3) classes.jar = clases recortadas + recursos Java del APK (services, builtins...).
+        val classesJar = File(work, "classes.jar")
+        val seen = HashSet<String>()
+        val jni = LinkedHashMap<String, ByteArray>()
+        val assets = LinkedHashMap<String, ByteArray>()
+        ZipOutputStream(classesJar.outputStream().buffered()).use { out ->
+            ZipFile(r8Out).use { z ->
+                for (e in z.entries()) if (!e.isDirectory && seen.add(e.name)) {
+                    out.putNextEntry(ZipEntry(e.name)); out.write(z.getInputStream(e).use { it.readBytes() }); out.closeEntry()
+                }
+            }
+            ZipFile(apk.get().asFile).use { z ->
+                for (e in z.entries()) {
+                    val n = e.name
+                    if (e.isDirectory) continue
+                    val bytes = { z.getInputStream(e).use { it.readBytes() } }
+                    when {
+                        n.startsWith("lib/") && n.endsWith(".so") -> jni["jni/" + n.removePrefix("lib/")] = bytes()
+                        n.startsWith("assets/") -> assets[n] = bytes()
+                        n.endsWith(".dex") || n == "AndroidManifest.xml" || n == "resources.arsc" || n.startsWith("res/") -> Unit
+                        n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".MF") || n.endsWith(".EC")) -> Unit
+                        n.startsWith("META-INF/com/android/build/") -> Unit
+                        else -> if (seen.add(n)) { out.putNextEntry(ZipEntry(n)); out.write(bytes()); out.closeEntry() }
+                    }
+                }
+            }
+        }
+
+        // 4) AAR.
+        val dir = File(root, "${group.replace('.', '/')}/$artifact/$ver").apply { mkdirs() }
+        val aar = File(dir, "$artifact-$ver.aar")
+        ZipOutputStream(aar.outputStream().buffered()).use { out ->
+            fun put(name: String, data: ByteArray) { out.putNextEntry(ZipEntry(name)); out.write(data); out.closeEntry() }
+            put("AndroidManifest.xml", """
+                <?xml version="1.0" encoding="utf-8"?>
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hydra.bridge">
+                    <uses-sdk android:minSdkVersion="26" />
+                    <uses-permission android:name="android.permission.INTERNET" />
+                    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+                </manifest>
+            """.trimIndent().toByteArray())
+            put("classes.jar", classesJar.readBytes())
+            put("R.txt", ByteArray(0))
+            put("proguard.txt", keepRules.get().asFile.readBytes())
+            jni.forEach { (n, b) -> put(n, b) }
+            assets.forEach { (n, b) -> put(n, b) }
+        }
+        val pom = File(dir, "$artifact-$ver.pom")
+        pom.writeText("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+              <modelVersion>4.0.0</modelVersion>
+              <groupId>$group</groupId>
+              <artifactId>$artifact</artifactId>
+              <version>$ver</version>
+              <packaging>aar</packaging>
+              <name>HyDra Bridge</name>
+              <description>Datos de Metrolist + BitChord (YouTube Music) para Sketchware-Pro. Sin dependencias: todo va en el AAR.</description>
+            </project>
+        """.trimIndent() + "\n")
+        listOf(aar, pom).forEach { f ->
+            for ((alg, ext) in listOf("MD5" to "md5", "SHA-1" to "sha1")) {
+                val hex = MessageDigest.getInstance(alg).digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+                File(f.path + "." + ext).writeText(hex)
+            }
+        }
+        logger.lifecycle("hydra-bridge $ver: AAR ${aar.length() / 1024} KB, classes.jar ${classesJar.length() / 1024} KB, ${jni.size} .so")
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val task = tasks.register<MavenBridgeTask>("publishBridgeMaven") {
+            group = "hydra"
+            description = "Publica hydra-bridge como AAR en un repositorio Maven local (build/outputs/hydra-maven)."
+            apk.set(layout.buildDirectory.file("outputs/apk/release/hydraBridge-release.apk"))
+            dependsOn("assembleRelease")
+            bootClasspath.from(androidComponents.sdkComponents.bootClasspath)
+            r8Jars.from(hydraR8)
+            r8Config.set(r8PrintedConfig)
+            keepRules.set(layout.projectDirectory.file("consumer-rules.pro"))
+            version.set(providers.gradleProperty("hydra.bridge.version").orElse("1.0.0"))
+            outDir.set(layout.buildDirectory.dir("outputs/hydra-maven"))
+        }
+        variant.artifacts
+            .forScope(ScopedArtifacts.Scope.ALL)
+            .use(task)
+            .toGet(ScopedArtifact.CLASSES, MavenBridgeTask::allJars, MavenBridgeTask::allDirs)
+    }
 }

@@ -7,12 +7,6 @@ name: HyDra Bridge -> Sketchware
 
 on:
   workflow_dispatch:
-    inputs:
-      shrink:
-        description: "R8 recorta el código no usado (true) o DEX completo sin recortar (false)"
-        type: choice
-        options: ["true", "false"]
-        default: "true"
   push:
     branches: [main]
     paths:
@@ -26,6 +20,9 @@ on:
 concurrency:
   group: hydra-bridge-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -57,7 +54,7 @@ jobs:
       - name: Compilar y exportar (:hydraBridge:exportBridge)
         run: |
           chmod +x gradlew
-          ./gradlew :hydraBridge:exportBridge -Phydra.bridge.shrink="${{ inputs.shrink || 'true' }}" --no-daemon --no-configuration-cache --stacktrace \
+          ./gradlew :hydraBridge:exportBridge :hydraBridge:publishBridgeMaven -Phydra.bridge.shrink=true -Phydra.bridge.version="1.0.${{ github.run_number }}" --no-daemon --no-configuration-cache --stacktrace \
             "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
             2>&1 | tee build-bridge.log
           test "${PIPESTATUS[0]}" -eq 0
@@ -75,6 +72,45 @@ jobs:
           name: hydra-bridge
           path: hydra-bridge.zip
           compression-level: 0
+
+      - name: Publicar en el repositorio Maven (rama maven)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REPO="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$REPO" maven > /dev/null; then
+            git clone --depth 1 -b maven "$REPO" mvn
+          else
+            mkdir mvn && git -C mvn init -q -b maven && git -C mvn remote add origin "$REPO"
+          fi
+          cp -r hydraBridge/build/outputs/hydra-maven/. mvn/
+          cd mvn
+          BASE=com/hydra/hydra-bridge
+          VERSIONS=$(ls "$BASE" | grep -E '^[0-9]' | sort -V)
+          LATEST=$(echo "$VERSIONS" | tail -1)
+          {
+            echo '<?xml version="1.0" encoding="UTF-8"?>'
+            echo '<metadata>'
+            echo '  <groupId>com.hydra</groupId>'
+            echo '  <artifactId>hydra-bridge</artifactId>'
+            echo '  <versioning>'
+            echo "    <latest>$LATEST</latest>"
+            echo "    <release>$LATEST</release>"
+            echo '    <versions>'
+            for v in $VERSIONS; do echo "      <version>$v</version>"; done
+            echo '    </versions>'
+            echo "    <lastUpdated>$(date -u +%Y%m%d%H%M%S)</lastUpdated>"
+            echo '  </versioning>'
+            echo '</metadata>'
+          } > "$BASE/maven-metadata.xml"
+          md5sum "$BASE/maven-metadata.xml" | cut -d' ' -f1 > "$BASE/maven-metadata.xml.md5"
+          sha1sum "$BASE/maven-metadata.xml" | cut -d' ' -f1 > "$BASE/maven-metadata.xml.sha1"
+          printf '# Repositorio Maven de HyDra\n\nURL para Sketchware-Pro: https://raw.githubusercontent.com/%s/maven\n\nDependencia: com.hydra:hydra-bridge:%s\n' "$GITHUB_REPOSITORY" "$LATEST" > README.md
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "hydra-bridge $LATEST"
+          git push -q origin maven
+          echo "Publicado com.hydra:hydra-bridge:$LATEST" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Logs del fallo
         if: failure()

@@ -5,7 +5,22 @@ Librería sin interfaz. Expone la capa de contenido de BitChord sobre la misma
 radio, URL de audio (con PoToken BotGuard) y letras de 14 proveedores
 (LrcLib, KuGou, BetterLyrics, SimpMusic, LyricsPlus, Unison, Genius, YouTube...).
 
-## 1. Instalar la librería (solo móvil)
+## 1A. Instalar desde Sketchware (descargador de librerías)
+
+Requiere que el repositorio GitHub sea público (raw.githubusercontent.com no sirve repos privados).
+
+1. Editar `/storage/emulated/0/.sketchware/libs/repositories.json` y añadir al array:
+   ```json
+   {"url": "https://raw.githubusercontent.com/HIDRA21RTX/HyDra/maven", "name": "HyDra"}
+   ```
+2. Sketchware → proyecto → Library Manager → Local Library → Download (icono de descarga).
+3. Dependencia: `com.hydra:hydra-bridge:1.0.N` (N = número de la última ejecución verde; ver
+   `https://raw.githubusercontent.com/HIDRA21RTX/HyDra/maven/README.md`).
+4. Activar "Skip dependencies" no es necesario: el POM no declara ninguna.
+5. Sketchware descarga el AAR, lo dexa en el teléfono y crea
+   `local_libs/hydra-bridge-v1.0.N-api<minSdk>/`. Activarla en el proyecto.
+
+## 1B. Instalar manualmente (ZIP del workflow)
 
 1. GitHub → Actions → **HyDra Bridge -> Sketchware** → última ejecución verde → Artifacts → `hydra-bridge`.
 2. Con ZArchiver: descomprimir el ZIP descargado y luego `hydra-bridge.zip`.
