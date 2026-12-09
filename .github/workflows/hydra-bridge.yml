@@ -7,11 +7,17 @@ name: HyDra Bridge -> Sketchware
 
 on:
   workflow_dispatch:
+    inputs:
+      shrink:
+        description: "R8 recorta el código no usado (true) o DEX completo sin recortar (false)"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
   push:
     branches: [main]
     paths:
       - "hydraBridge/**"
-      - "bitchord/shared/**"
+      - "hydraData/**"
       - ".github/workflows/hydra-bridge.yml"
       - "gradle/**"
       - "settings.gradle.kts"
@@ -28,13 +34,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Submódulos de Metrolist (necesarios para configurar el build)
-        run: |
-          set -euo pipefail
-          rm -rf metroproto opusDecoder/src/main/jni/libopus
-          git clone --depth 1 https://github.com/MetrolistGroup/metroproto.git metroproto
-          git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus.git opusDecoder/src/main/jni/libopus
 
       - name: JDK 25
         uses: actions/setup-java@v4
@@ -58,7 +57,7 @@ jobs:
       - name: Compilar y exportar (:hydraBridge:exportBridge)
         run: |
           chmod +x gradlew
-          ./gradlew :hydraBridge:exportBridge --no-daemon --no-configuration-cache --stacktrace \
+          ./gradlew :hydraBridge:exportBridge -Phydra.bridge.shrink="${{ inputs.shrink || 'true' }}" --no-daemon --no-configuration-cache --stacktrace \
             "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
             2>&1 | tee build-bridge.log
           test "${PIPESTATUS[0]}" -eq 0

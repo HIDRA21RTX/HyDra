@@ -41,9 +41,11 @@ android {
 
     buildTypes {
         release {
-            // Sin R8: los nombres de clase deben llegar intactos a Sketchware.
-            isMinifyEnabled = false
+            // R8 sin ofuscar: elimina el código que el puente no alcanza y deja
+            // intactos los nombres (Sketchware llama a com.hydra.bridge.HydraApi).
+            isMinifyEnabled = providers.gradleProperty("hydra.bridge.shrink").getOrElse("true").toBoolean()
             isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -71,9 +73,43 @@ android {
     }
 }
 
+/*
+ * NewPipeExtractor v0.26.3 resuelve la firma y el parámetro `n` de YouTube.
+ * Su Utils.class se sustituye por la copia parcheada de BitChord
+ * (src/main/java/org/schabi/newpipe/extractor/utils/Utils.java): el jar se
+ * re-empaqueta sin ella para que D8/R8 no vea la clase dos veces, y sus
+ * dependencias transitivas se declaran a mano.
+ */
+val newPipeExtractorRaw: Configuration by configurations.creating {
+    isTransitive = false
+    isCanBeConsumed = false
+}
 dependencies {
-    implementation(project(":bitchordShared"))
+    newPipeExtractorRaw("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
+}
+val newPipeExtractorStripped = tasks.register<Jar>("stripNewPipeExtractorUtils") {
+    archiveFileName.set("NewPipeExtractor-v0.26.3-noutils.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("stripped-libs"))
+    from(provider { newPipeExtractorRaw.map { zipTree(it) } }) {
+        exclude("org/schabi/newpipe/extractor/utils/Utils.class")
+        exclude("org/schabi/newpipe/extractor/utils/Utils\$*.class")
+    }
+}
+
+dependencies {
+    implementation(project(":hydraData"))
     implementation(libs.ktor.client.okhttp)
+
+    // Resolución de streams (mismo conjunto que la app BitChord).
+    implementation(files(newPipeExtractorStripped))
+    implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
+    implementation("org.jsoup:jsoup:1.22.2")
+    implementation("com.google.code.findbugs:jsr305:3.0.2")
+    implementation("com.google.protobuf:protobuf-javalite:4.35.0")
+    implementation("org.mozilla:rhino:1.8.1")
+    implementation("org.mozilla:rhino-engine:1.8.1")
+    implementation("io.github.dokar3:quickjs-kt-android:1.0.14")
+
     coreLibraryDesugaring(libs.desugaring)
 }
 

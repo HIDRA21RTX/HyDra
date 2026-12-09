@@ -37,15 +37,9 @@ dependencyResolutionManagement {
         maven {
             setUrl("https://jitpack.io")
             content {
-                includeGroup("com.github.nyxiereal.glyphmind")
                 includeGroup("com.github.MetrolistGroup.innertubex")
                 includeGroup("com.github.MetrolistGroup.quackjs")
-                // BitChord (fusionado en :bitchord)
                 includeGroup("com.github.TeamNewPipe")
-                includeGroup("com.github.cosmictaserdev-creator.Jetpack_SF_Symbols")
-                includeGroup("com.github.cosmictaserdev-creator")
-                // libadb-android arrastra com.github.MuntashirAkon.spake2-java (multi-módulo en JitPack).
-                includeGroupByRegex("com\\.github\\.MuntashirAkon(\\..*)?")
             }
         }
         maven { setUrl("https://maven.aliyun.com/repository/public") }
@@ -65,22 +59,8 @@ if (useLocalInnerTubeX) {
         }
     }
 }
-include(":shared")
-include(":listenTogetherProto")
-include(":opusDecoder")
-include(":androidApp")
-// desktopApp fuera del grafo: HyDra solo produce Android/Sketchware.
 
-// BitChord convertido a librerías dentro del build host.
-include(":bitchordShared")
-project(":bitchordShared").projectDir = file("bitchord/shared")
-include(":bitchordSharedUi")
-project(":bitchordSharedUi").projectDir = file("bitchord/sharedUi")
-include(":bitchord")
-project(":bitchord").projectDir = file("bitchord/app")
-
-// Aplicación host: une Metrolist + BitChord y exporta la librería Sketchware.
-include(":hydraApp")
-
-// Puente de datos sin interfaz para apps propias de Sketchware (HydraApi).
+// Capa de datos (motor de contenido de BitChord sobre la innertubex de Metrolist).
+include(":hydraData")
+// Puente sin interfaz para apps propias de Sketchware (HydraApi).
 include(":hydraBridge")
