@@ -389,3 +389,10 @@ androidComponents {
             .toGet(ScopedArtifact.CLASSES, MavenBridgeTask::allJars, MavenBridgeTask::allDirs)
     }
 }
+
+// La configuración impresa por R8 es una salida más de minifyReleaseWithR8: así
+// la caché de Gradle la guarda y la restaura junto con el resto (sin esto, un
+// R8 FROM-CACHE no la escribe y publishBridgeMaven no la encuentra).
+tasks.matching { it.name == "minifyReleaseWithR8" }.configureEach {
+    outputs.file(r8PrintedConfig).withPropertyName("hydraR8PrintedConfig")
+}
