@@ -49,6 +49,9 @@ jobs:
 
       - name: Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # El paquete obsoleto 'tools' (valor por defecto) ya no existe en el repositorio del SDK.
+          packages: platform-tools
 
       - name: Paquetes SDK
         run: |
