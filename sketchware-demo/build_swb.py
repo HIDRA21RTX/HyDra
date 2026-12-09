@@ -13,7 +13,8 @@ from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 KEY = b"sketchwaresecure"
-LIB = "hydra-bridge-v1.0.7-api26"
+VERSION = "1.0.8"
+LIB = "hydra-bridge-v" + VERSION + "-api26"
 LIBDIR = "/storage/emulated/0/.sketchware/libs/local_libs/" + LIB
 
 
@@ -53,6 +54,12 @@ files = {
         "manifestPath": LIBDIR + "/AndroidManifest.xml", "pgRulesPath": LIBDIR + "/proguard.txt",
         "assetsPath": LIBDIR + "/assets",
     }]).encode(),
+    # Excluded built-in libraries: la librería trae sus propias versiones (Kotlin 2.5,
+    # coroutines, okhttp 5.5, okio); las integradas de Sketchware irían antes en el
+    # classpath de ejecución y romperían con NoSuchMethodError.
+    "data/excluded_library": json.dumps({"first": True, "second": [
+        "kotlin-stdlib-2.2.0", "kotlinx-coroutines-core-jvm-1.8.1", "kotlinx-coroutines-android-1.8.1",
+        "okhttp-android-5.1.0", "okio-jvm-3.15.0"]}).encode(),
     "data/files/java/MainActivity.java": open(sys.argv[1] if len(sys.argv) > 2 else "files/java/MainActivity.java", "rb").read(),
     "resources/fonts/.nomedia": b"", "resources/images/.nomedia": b"", "resources/sounds/.nomedia": b"",
     "resources/icons/.keep": b"",

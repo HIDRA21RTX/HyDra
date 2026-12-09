@@ -168,7 +168,8 @@ abstract class ExportBridgeTask : DefaultTask() {
                         File(lib, n).apply { parentFile.mkdirs() }.writeBytes(bytes())
                     n == "AndroidManifest.xml" || n == "resources.arsc" || n.startsWith("res/") -> Unit
                     n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".MF") || n.endsWith(".EC")) -> Unit
-                    n.startsWith("META-INF/com/android/build/") -> Unit
+                    n.startsWith("META-INF/") || n.startsWith("kotlin/") || n == "DebugProbesKt.bin" ||
+                        n.startsWith("google/protobuf/") || n.endsWith(".proto.bin") -> Unit
                     else -> resources[n] = bytes()
                 }
             }
@@ -306,7 +307,7 @@ abstract class MavenBridgeTask : DefaultTask() {
         val assets = LinkedHashMap<String, ByteArray>()
         ZipOutputStream(classesJar.outputStream().buffered()).use { out ->
             ZipFile(r8Out).use { z ->
-                for (e in z.entries()) if (!e.isDirectory && seen.add(e.name)) {
+                for (e in z.entries()) if (!e.isDirectory && e.name.endsWith(".class") && !e.name.startsWith("META-INF/") && !e.name.endsWith("module-info.class") && seen.add(e.name)) {
                     out.putNextEntry(ZipEntry(e.name)); out.write(z.getInputStream(e).use { it.readBytes() }); out.closeEntry()
                 }
             }
@@ -321,6 +322,11 @@ abstract class MavenBridgeTask : DefaultTask() {
                         n.endsWith(".dex") || n == "AndroidManifest.xml" || n == "resources.arsc" || n.startsWith("res/") -> Unit
                         n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".MF") || n.endsWith(".EC")) -> Unit
                         n.startsWith("META-INF/com/android/build/") -> Unit
+                        // Ya presentes en las librerías integradas de Sketchware (kotlin-stdlib,
+                        // coroutines, protobuf): ApkBuilder aborta con "Failed to add classes.jar"
+                        // si dos jars aportan el mismo recurso. META-INF no se copia nunca al APK.
+                        n.startsWith("META-INF/") || n.startsWith("kotlin/") || n == "DebugProbesKt.bin" ||
+                            n.startsWith("google/protobuf/") || n.endsWith(".proto.bin") -> Unit
                         else -> if (seen.add(n)) { out.putNextEntry(ZipEntry(n)); out.write(bytes()); out.closeEntry() }
                     }
                 }
