@@ -300,6 +300,45 @@ abstract class MavenBridgeTask : DefaultTask() {
             commandLine(File(System.getProperty("java.home"), "bin/java").path, "@" + argFile.path)
         }.assertNormalExitValue()
 
+        // 2b) Reubicación de paquete en bytecode: com.metrolist.innertubex (dependencia
+        // externa) -> com.guchidevstudio.hydra.innertubex. ASM remapea nombres de clase,
+        // descriptores, firmas, anotaciones (incluido @kotlin.Metadata) y constantes String
+        // que contienen el paquete (Class.forName, nombres seriales).
+        run {
+            val relocated = File(work, "r8-relocated.jar")
+            val pairs = listOf(
+                "com/metrolist/innertubex/" to "com/guchidevstudio/hydra/innertubex/",
+                "com.metrolist.innertubex." to "com.guchidevstudio.hydra.innertubex.",
+            )
+            fun reloc(v: String): String = pairs.fold(v) { acc, (a, b) -> acc.replace(a, b) }
+            val remapper = object : org.objectweb.asm.commons.Remapper() {
+                override fun map(internalName: String): String = reloc(internalName)
+                override fun mapValue(value: Any?): Any? = if (value is String) reloc(value) else super.mapValue(value)
+            }
+            var moved = 0
+            ZipOutputStream(relocated.outputStream().buffered()).use { out ->
+                ZipFile(r8Out).use { z ->
+                    for (e in z.entries()) {
+                        if (e.isDirectory) continue
+                        val data = z.getInputStream(e).use { it.readBytes() }
+                        if (e.name.endsWith(".class")) {
+                            val reader = org.objectweb.asm.ClassReader(data)
+                            val writer = org.objectweb.asm.ClassWriter(0)
+                            reader.accept(org.objectweb.asm.commons.ClassRemapper(writer, remapper), 0)
+                            val name = reloc(e.name)
+                            if (name != e.name) moved++
+                            out.putNextEntry(ZipEntry(name)); out.write(writer.toByteArray()); out.closeEntry()
+                        } else {
+                            out.putNextEntry(ZipEntry(reloc(e.name))); out.write(data); out.closeEntry()
+                        }
+                    }
+                }
+            }
+            check(moved > 0) { "Reubicación: no se encontró com/metrolist/innertubex" }
+            relocated.copyTo(r8Out, overwrite = true)
+            logger.lifecycle("Reubicadas $moved clases a com.guchidevstudio.hydra.innertubex")
+        }
+
         // 3) classes.jar = clases recortadas + recursos Java del APK (services, builtins...).
         val classesJar = File(work, "classes.jar")
         val implJar = File(work, "impl.jar")

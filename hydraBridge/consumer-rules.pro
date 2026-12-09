@@ -8,7 +8,7 @@
 -keep class org.schabi.newpipe.** { *; }
 -keep class com.grack.nanojson.** { *; }
 -keep class org.jsoup.** { *; }
--keep class com.metrolist.** { *; }
+-keep class com.guchidevstudio.hydra.innertubex.** { *; }
 -keep class com.dokar.quickjs.** { *; }
 -keep class io.ktor.** { *; }
 -ignorewarnings
