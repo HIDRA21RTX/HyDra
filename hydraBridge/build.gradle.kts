@@ -327,7 +327,10 @@ abstract class MavenBridgeTask : DefaultTask() {
                         // si dos jars aportan el mismo recurso. META-INF no se copia nunca al APK.
                         n.startsWith("META-INF/") || n.startsWith("kotlin/") || n == "DebugProbesKt.bin" ||
                             n.startsWith("google/protobuf/") || n.endsWith(".proto.bin") -> Unit
-                        else -> if (seen.add(n)) { out.putNextEntry(ZipEntry(n)); out.write(bytes()); out.closeEntry() }
+                        // classes.jar SOLO con .class: el ApkBuilder de Sketchware copia al APK
+                        // todo lo que no es clase de cada jar local y aborta con "Failed to add
+                        // classes.jar" ante cualquier entrada que no acepta.
+                        else -> Unit
                     }
                 }
             }

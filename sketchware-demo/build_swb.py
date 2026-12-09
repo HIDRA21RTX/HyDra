@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 KEY = b"sketchwaresecure"
-VERSION = "1.0.8"
+VERSION = "1.0.9"
 LIB = "hydra-bridge-v" + VERSION + "-api26"
 LIBDIR = "/storage/emulated/0/.sketchware/libs/local_libs/" + LIB
 
