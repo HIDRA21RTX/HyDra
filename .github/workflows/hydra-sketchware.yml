@@ -1,0 +1,107 @@
+name: HyDra -> Sketchware
+
+# Compila Metrolist + BitChord fusionados y genera la librería local de Sketchware-Pro.
+# Desde el móvil: pestaña Actions -> "HyDra -> Sketchware" -> Run workflow.
+# Resultado: artifact "hydra-core" (ZIP con hydra-core/ y sketchware-config/).
+
+on:
+  workflow_dispatch:
+    inputs:
+      shrink:
+        description: "R8 (true, DEX pequeño) o D8 sin shrink (false, máxima compatibilidad)"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+  push:
+    branches: [main]
+
+concurrency:
+  group: hydra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      SHRINK: ${{ inputs.shrink || 'true' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Submódulos de Metrolist (el ZIP original venía sin ellos)
+        run: |
+          set -euo pipefail
+          rm -rf metroproto opusDecoder/src/main/jni/libopus
+          git clone --depth 1 https://github.com/MetrolistGroup/metroproto.git metroproto
+          git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus.git opusDecoder/src/main/jni/libopus
+
+      - name: Liberar disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/node_modules || true
+          df -h /
+
+      - name: JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Paquetes SDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" > /dev/null
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar APK de validación (:hydraApp:assembleRelease)
+        run: |
+          chmod +x gradlew
+          ./gradlew :hydraApp:assembleRelease --no-daemon --no-configuration-cache --stacktrace \
+            "-Dorg.gradle.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
+            2>&1 | tee build-assemble.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Exportar librería Sketchware (:hydraApp:exportSketchware)
+        run: |
+          ./gradlew :hydraApp:exportSketchware --no-daemon --no-configuration-cache --stacktrace \
+            -Phydra.sw.shrink="$SHRINK" -Phydra.sw.dexHeap=6g \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            2>&1 | tee build-export.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Empaquetar
+        run: |
+          cd hydraApp/build/outputs/sketchware
+          cp ../../../../SKETCHWARE.md .
+          zip -qr "$GITHUB_WORKSPACE/hydra-core.zip" hydra-core sketchware-config SKETCHWARE.md
+          ls -la "$GITHUB_WORKSPACE/hydra-core.zip"
+
+      - name: Subir librería Sketchware
+        uses: actions/upload-artifact@v4
+        with:
+          name: hydra-core
+          path: hydra-core.zip
+          compression-level: 0
+
+      - name: Subir APK de validación
+        uses: actions/upload-artifact@v4
+        with:
+          name: hydra-apk
+          path: hydraApp/build/outputs/apk/release/*.apk
+          compression-level: 0
+
+      - name: Logs del fallo
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hydra-logs
+          path: |
+            build-*.log
+            hydraApp/build/outputs/sketchware/work/*.log
+            **/build/reports/**
+          if-no-files-found: ignore
