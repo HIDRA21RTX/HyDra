@@ -302,13 +302,22 @@ abstract class MavenBridgeTask : DefaultTask() {
 
         // 3) classes.jar = clases recortadas + recursos Java del APK (services, builtins...).
         val classesJar = File(work, "classes.jar")
+        val implJar = File(work, "impl.jar")
         val seen = HashSet<String>()
         val jni = LinkedHashMap<String, ByteArray>()
         val assets = LinkedHashMap<String, ByteArray>()
         ZipOutputStream(classesJar.outputStream().buffered()).use { out ->
-            ZipFile(r8Out).use { z ->
-                for (e in z.entries()) if (!e.isDirectory && e.name.endsWith(".class") && !e.name.startsWith("META-INF/") && !e.name.endsWith("module-info.class") && seen.add(e.name)) {
-                    out.putNextEntry(ZipEntry(e.name)); out.write(z.getInputStream(e).use { it.readBytes() }); out.closeEntry()
+            // classes.jar del AAR = SOLO la fachada (HydraApi, HydraCallback): es lo que
+            // ECJ necesita y lo que Sketchware dexa en el teléfono. El resto del código
+            // va ya dexado (classes_hydraN.dex), porque ApkBuilder.addResourcesFromJar
+            // en el dispositivo falla con el jar completo ("Failed to add classes.jar").
+            val apiRegex = Regex("com/guchidevstudio/hydra/bridge/(HydraApi|HydraCallback)(\\$.*)?\\.class")
+            ZipOutputStream(implJar.outputStream().buffered()).use { impl ->
+                ZipFile(r8Out).use { z ->
+                    for (e in z.entries()) if (!e.isDirectory && e.name.endsWith(".class") && !e.name.startsWith("META-INF/") && !e.name.endsWith("module-info.class") && seen.add(e.name)) {
+                        val target = if (apiRegex.matches(e.name)) out else impl
+                        target.putNextEntry(ZipEntry(e.name)); target.write(z.getInputStream(e).use { it.readBytes() }); target.closeEntry()
+                    }
                 }
             }
             ZipFile(apk.get().asFile).use { z ->
@@ -336,6 +345,22 @@ abstract class MavenBridgeTask : DefaultTask() {
             }
         }
 
+        // 3b) D8: implementación -> dex (min-api 26), con la fachada como classpath.
+        val dexOut = File(work, "dex").apply { deleteRecursively(); mkdirs() }
+        val d8Args = listOf("-Xmx4g", "-cp", r8Cp, "com.android.tools.r8.D8",
+            "--release", "--min-api", "26", "--lib", androidJar.path,
+            "--classpath", classesJar.path, "--output", dexOut.path, implJar.path)
+        val d8File = File(work, "d8.args").apply { writeText(d8Args.joinToString("\n") { "\"" + it.replace('\\', '/') + "\"" }) }
+        execOps.exec {
+            commandLine(File(System.getProperty("java.home"), "bin/java").path, "@" + d8File.path)
+        }.assertNormalExitValue()
+        // Nombres que Sketchware recoge (empiezan por "classes", acaban en ".dex") y que
+        // el D8 del teléfono no pisa al dexar classes.jar en la misma carpeta.
+        val dexFiles = dexOut.listFiles().orEmpty().filter { it.name.endsWith(".dex") }
+            .sortedWith(compareBy({ it.name.length }, { it.name }))
+            .mapIndexed { i, f -> "classes_hydra${i + 1}.dex" to f }
+        check(dexFiles.isNotEmpty()) { "D8 no produjo dex" }
+
         // 4) AAR.
         val dir = File(root, "${group.replace('.', '/')}/$artifact/$ver").apply { mkdirs() }
         val aar = File(dir, "$artifact-$ver.aar")
@@ -350,6 +375,7 @@ abstract class MavenBridgeTask : DefaultTask() {
                 </manifest>
             """.trimIndent().toByteArray())
             put("classes.jar", classesJar.readBytes())
+            dexFiles.forEach { (n, f) -> put(n, f.readBytes()) }
             put("R.txt", ByteArray(0))
             put("proguard.txt", keepRules.get().asFile.readBytes())
             jni.forEach { (n, b) -> put(n, b) }
@@ -374,7 +400,7 @@ abstract class MavenBridgeTask : DefaultTask() {
                 File(f.path + "." + ext).writeText(hex)
             }
         }
-        logger.lifecycle("hydra-bridge $ver: AAR ${aar.length() / 1024} KB, classes.jar ${classesJar.length() / 1024} KB, ${jni.size} .so")
+        logger.lifecycle("hydra-bridge $ver: AAR ${aar.length() / 1024} KB, classes.jar ${classesJar.length() / 1024} KB, ${dexFiles.size} dex, ${jni.size} .so")
     }
 }
 
