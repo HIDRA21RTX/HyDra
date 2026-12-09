@@ -44,7 +44,8 @@ dependencyResolutionManagement {
                 includeGroup("com.github.TeamNewPipe")
                 includeGroup("com.github.cosmictaserdev-creator.Jetpack_SF_Symbols")
                 includeGroup("com.github.cosmictaserdev-creator")
-                includeGroup("com.github.MuntashirAkon")
+                // libadb-android arrastra com.github.MuntashirAkon.spake2-java (multi-módulo en JitPack).
+                includeGroupByRegex("com\\.github\\.MuntashirAkon(\\..*)?")
             }
         }
         maven { setUrl("https://maven.aliyun.com/repository/public") }

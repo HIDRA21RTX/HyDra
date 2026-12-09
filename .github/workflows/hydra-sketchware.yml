@@ -64,7 +64,7 @@ jobs:
       - name: Compilar APK de validación (:hydraApp:assembleRelease)
         run: |
           chmod +x gradlew
-          ./gradlew :hydraApp:assembleRelease --no-daemon --no-configuration-cache --stacktrace \
+          ./gradlew :hydraApp:assembleRelease --no-daemon --no-configuration-cache --continue --stacktrace \
             "-Dorg.gradle.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
             2>&1 | tee build-assemble.log
           test "${PIPESTATUS[0]}" -eq 0
