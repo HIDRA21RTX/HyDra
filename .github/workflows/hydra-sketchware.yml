@@ -12,8 +12,6 @@ on:
         type: choice
         options: ["true", "false"]
         default: "true"
-  push:
-    branches: [main]
 
 concurrency:
   group: hydra-${{ github.ref }}

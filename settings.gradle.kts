@@ -81,3 +81,6 @@ project(":bitchord").projectDir = file("bitchord/app")
 
 // Aplicación host: une Metrolist + BitChord y exporta la librería Sketchware.
 include(":hydraApp")
+
+// Puente de datos sin interfaz para apps propias de Sketchware (HydraApi).
+include(":hydraBridge")
