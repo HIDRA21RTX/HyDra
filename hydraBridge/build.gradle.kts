@@ -292,7 +292,7 @@ abstract class MavenBridgeTask : DefaultTask() {
             File(Class.forName("com.android.tools.r8.R8", false, javaClass.classLoader).protectionDomain.codeSource.location.toURI())
         }.getOrNull()?.takeIf { it.isFile }?.path ?: r8Jars.files.joinToString(File.pathSeparator)
         val args = listOf("-Xmx4g", "-cp", r8Cp, "com.android.tools.r8.R8",
-            "--release", "--classfile", "--min-api", "26", "--lib", androidJar.path,
+            "--release", "--classfile", "--lib", androidJar.path,
             "--pg-conf", cfg.path, "--output", r8Out.path) + inputs.map { it.path }
         val argFile = File(work, "r8.args").apply { writeText(args.joinToString("\n") { "\"" + it.replace('\\', '/') + "\"" }) }
         execOps.exec {
