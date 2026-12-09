@@ -99,6 +99,7 @@ val newPipeExtractorStripped = tasks.register<Jar>("stripNewPipeExtractorUtils")
 dependencies {
     implementation(project(":hydraData"))
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.androidx.annotation)
 
     // Resolución de streams (mismo conjunto que la app BitChord).
     implementation(files(newPipeExtractorStripped))
