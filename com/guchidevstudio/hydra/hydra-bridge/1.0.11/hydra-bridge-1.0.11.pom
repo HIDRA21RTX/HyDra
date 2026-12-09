@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.guchidevstudio.hydra</groupId>
+  <artifactId>hydra-bridge</artifactId>
+  <version>1.0.11</version>
+  <packaging>aar</packaging>
+  <name>HyDra Bridge</name>
+  <description>GuChiDevStudio Hydra: datos (YouTube Music) para Sketchware-Pro. Sin dependencias: todo va en el AAR.</description>
+</project>

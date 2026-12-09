@@ -2,4 +2,4 @@
 
 URL para Sketchware-Pro: https://raw.githubusercontent.com/HIDRA21RTX/HyDra/maven
 
-Dependencia: com.guchidevstudio.hydra:hydra-bridge:1.0.10
+Dependencia: com.guchidevstudio.hydra:hydra-bridge:1.0.11
