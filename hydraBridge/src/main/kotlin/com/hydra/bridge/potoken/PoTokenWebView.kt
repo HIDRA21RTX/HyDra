@@ -8,7 +8,6 @@ import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.annotation.MainThread
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.innertube.potoken.*
 import kotlinx.coroutines.CancellationException
@@ -420,7 +419,6 @@ class PoTokenWebView private constructor(
         }
     }
 
-    @MainThread
     private fun destroyWebView() {
         // After a render-process crash some WebView methods can throw — never let teardown crash.
         runCatching {

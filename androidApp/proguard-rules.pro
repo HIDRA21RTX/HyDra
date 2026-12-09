@@ -4,7 +4,7 @@
 
 # Keep real class and method names so user-submitted crash reports are readable
 # without the private R8 mapping. Shrinking and optimization stay enabled.
--dontobfuscate
+# -dontobfuscate  (HyDra: opción global prohibida en consumerProguardFiles; la declara hydraApp/proguard-rules.pro)
 
 # Ktor's optional IntelliJ debugger detector references desktop-only JMX APIs.
 -dontwarn java.lang.management.ManagementFactory
