@@ -7,14 +7,22 @@ Formato (Sketchware-Pro BackupFactory): ZIP con
   data/project_config, data/permission, data/local_library   JSON plano
   data/files/java/MainActivity.java         sustituye a la Activity generada
   resources/{fonts,icons,images,sounds}/
+  local_libs/<LIB>/       carpeta de librería local completa (classes.jar, classes.dex,
+                          classes_hydraN.dex, jni/, assets/...). Al restaurar, Sketchware
+                          pregunta si restaura las librerías locales: SÍ. Se copia a
+                          /.sketchware/libs/local_libs/<LIB>/ y la ruta del proyecto existe
+                          siempre, sin depender del descargador ni de su nombre de carpeta.
+
+Uso: build_swb.py <MainActivity.java> <carpeta lib> <salida.swb>
 """
-import json, sys, time, zipfile
+import json, os, sys, time, zipfile
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 KEY = b"sketchwaresecure"
-VERSION = "1.0.11"
-LIB = "hydra-bridge-v" + VERSION + "-api26"
+JAVA, LIBSRC, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+VERSION = open(os.path.join(LIBSRC, "VERSION")).read().strip()
+LIB = "HyDraBridge-v" + VERSION
 LIBDIR = "/storage/emulated/0/.sketchware/libs/local_libs/" + LIB
 
 
@@ -48,24 +56,28 @@ files = {
     "data/resource": enc("@images\n@sounds\n@fonts\n"),
     "data/project_config": json.dumps({"min_sdk": "26", "target_sdk": "34"}).encode(),
     "data/permission": json.dumps(["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"]).encode(),
-    "data/local_library": json.dumps([{
+    "data/local_library": json.dumps([dict({
         "name": LIB, "packageName": "com.guchidevstudio.hydra.bridge",
         "jarPath": LIBDIR + "/classes.jar", "dexPath": LIBDIR + "/classes.dex",
         "manifestPath": LIBDIR + "/AndroidManifest.xml", "pgRulesPath": LIBDIR + "/proguard.txt",
-        "assetsPath": LIBDIR + "/assets",
-    }]).encode(),
+    }, **({"assetsPath": LIBDIR + "/assets"} if os.path.isdir(os.path.join(LIBSRC, "assets")) else {}))]).encode(),
     # Excluded built-in libraries: la librería trae sus propias versiones (Kotlin 2.5,
     # coroutines, okhttp 5.5, okio); las integradas de Sketchware irían antes en el
     # classpath de ejecución y romperían con NoSuchMethodError.
     "data/excluded_library": json.dumps({"first": True, "second": [
         "kotlin-stdlib-2.2.0", "kotlinx-coroutines-core-jvm-1.8.1", "kotlinx-coroutines-android-1.8.1",
         "okhttp-android-5.1.0", "okio-jvm-3.15.0"]}).encode(),
-    "data/files/java/MainActivity.java": open(sys.argv[1] if len(sys.argv) > 2 else "files/java/MainActivity.java", "rb").read(),
+    "data/files/java/MainActivity.java": open(JAVA, "rb").read(),
     "resources/fonts/.nomedia": b"", "resources/images/.nomedia": b"", "resources/sounds/.nomedia": b"",
     "resources/icons/.keep": b"",
 }
-out = sys.argv[-1] if len(sys.argv) > 1 else "HyDraTest.swb"
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+for root, _, names in os.walk(LIBSRC):
+    for n in sorted(names):
+        if n == "VERSION":
+            continue
+        path = os.path.join(root, n)
+        files["local_libs/" + LIB + "/" + os.path.relpath(path, LIBSRC).replace(os.sep, "/")] = open(path, "rb").read()
+with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
     for name, data in files.items():
         z.writestr(name, data)
-print(out)
+print(OUT, LIB, len(files), "entradas")

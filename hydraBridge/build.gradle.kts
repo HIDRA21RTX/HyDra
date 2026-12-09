@@ -327,7 +327,7 @@ abstract class MavenBridgeTask : DefaultTask() {
                     val bytes = { z.getInputStream(e).use { it.readBytes() } }
                     when {
                         n.startsWith("lib/") && n.endsWith(".so") -> jni["jni/" + n.removePrefix("lib/")] = bytes()
-                        n.startsWith("assets/") -> assets[n] = bytes()
+                        n.startsWith("assets/") && !n.startsWith("assets/dexopt/") -> assets[n] = bytes()
                         n.endsWith(".dex") || n == "AndroidManifest.xml" || n == "resources.arsc" || n.startsWith("res/") -> Unit
                         n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".MF") || n.endsWith(".EC")) -> Unit
                         n.startsWith("META-INF/com/android/build/") -> Unit
@@ -360,6 +360,18 @@ abstract class MavenBridgeTask : DefaultTask() {
             .sortedWith(compareBy({ it.name.length }, { it.name }))
             .mapIndexed { i, f -> "classes_hydra${i + 1}.dex" to f }
         check(dexFiles.isNotEmpty()) { "D8 no produjo dex" }
+
+        // 3c) D8: fachada -> classes.dex (lo que el descargador de Sketchware genera en el
+        // teléfono). Con esto la carpeta de librería local queda completa sin descargar nada.
+        val facadeOut = File(work, "dex-facade").apply { deleteRecursively(); mkdirs() }
+        val d8FacadeArgs = listOf("-Xmx2g", "-cp", r8Cp, "com.android.tools.r8.D8",
+            "--release", "--min-api", "26", "--lib", androidJar.path,
+            "--classpath", implJar.path, "--output", facadeOut.path, classesJar.path)
+        val d8FacadeFile = File(work, "d8-facade.args").apply { writeText(d8FacadeArgs.joinToString("\n") { "\"" + it.replace('\\', '/') + "\"" }) }
+        execOps.exec {
+            commandLine(File(System.getProperty("java.home"), "bin/java").path, "@" + d8FacadeFile.path)
+        }.assertNormalExitValue()
+        val facadeDex = File(facadeOut, "classes.dex").also { check(it.isFile) { "D8 no produjo classes.dex de la fachada" } }
 
         // 4) AAR.
         val dir = File(root, "${group.replace('.', '/')}/$artifact/$ver").apply { mkdirs() }
@@ -400,6 +412,24 @@ abstract class MavenBridgeTask : DefaultTask() {
                 File(f.path + "." + ext).writeText(hex)
             }
         }
+        // 5) Carpeta de librería local de Sketchware lista para meter en el .swb
+        // (local_libs/<nombre>/ se restaura tal cual en /.sketchware/libs/local_libs/).
+        val sw = File(root.parentFile, "hydra-sketchware/lib").apply { deleteRecursively(); mkdirs() }
+        File(sw, "classes.jar").writeBytes(classesJar.readBytes())
+        File(sw, "classes.dex").writeBytes(facadeDex.readBytes())
+        dexFiles.forEach { (n, f) -> File(sw, n).writeBytes(f.readBytes()) }
+        File(sw, "config").writeText("com.guchidevstudio.hydra.bridge")
+        File(sw, "AndroidManifest.xml").writeText("""
+            <?xml version="1.0" encoding="utf-8"?>
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.guchidevstudio.hydra.bridge">
+                <uses-permission android:name="android.permission.INTERNET" />
+                <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+            </manifest>
+        """.trimIndent())
+        File(sw, "proguard.txt").writeBytes(keepRules.get().asFile.readBytes())
+        (jni + assets).forEach { (n, b) -> File(sw, n).apply { parentFile.mkdirs() }.writeBytes(b) }
+        File(sw, "VERSION").writeText(ver)
+
         logger.lifecycle("hydra-bridge $ver: AAR ${aar.length() / 1024} KB, classes.jar ${classesJar.length() / 1024} KB, ${dexFiles.size} dex, ${jni.size} .so")
     }
 }

@@ -117,3 +117,10 @@ Todas las respuestas llegan en el hilo principal por `HydraCallback.onResult(Str
 | `stream(videoId, cb)` | `{"videoId","url","headers":{...}}` |
 | `lyrics(videoId, title, artist, durationMs, cb)` | `{"source","lines":[{"timeMs","text","words":[...]}]}` |
 | `setDataSource(Context, MediaPlayer, streamJson)` | carga el stream con sus cabeceras |
+
+## Proyecto de prueba (HyDraTest.swb)
+
+Cada build publica `https://raw.githubusercontent.com/HIDRA21RTX/HyDra/maven/sketchware/HyDraTest.swb`.
+El `.swb` lleva la librería dentro (`local_libs/HyDraBridge-v<versión>/`): al restaurarlo,
+Sketchware pregunta si restaura las librerías locales; responder SÍ. No hace falta descargar
+nada desde el descargador de librerías para este proyecto.

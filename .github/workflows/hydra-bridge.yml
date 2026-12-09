@@ -16,6 +16,7 @@ on:
       - "gradle/**"
       - "settings.gradle.kts"
       - "build.gradle.kts"
+      - "sketchware-demo/**"
 
 concurrency:
   group: hydra-bridge-${{ github.ref }}
@@ -66,6 +67,22 @@ jobs:
           ls -laR hydra-bridge | head -50
           zip -qr "$GITHUB_WORKSPACE/hydra-bridge.zip" hydra-bridge README.txt BRIDGE.md
 
+      - name: Proyecto Sketchware de prueba (.swb con la librería dentro)
+        run: |
+          pip install -q cryptography
+          ls -laR hydraBridge/build/outputs/hydra-sketchware/lib | head -30
+          python3 sketchware-demo/build_swb.py sketchware-demo/files/java/MainActivity.java \
+            hydraBridge/build/outputs/hydra-sketchware/lib HyDraTest.swb
+          mkdir -p hydraBridge/build/outputs/hydra-maven/sketchware
+          cp HyDraTest.swb hydraBridge/build/outputs/hydra-maven/sketchware/HyDraTest.swb
+
+      - name: Subir HyDraTest.swb
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyDraTest-swb
+          path: HyDraTest.swb
+          compression-level: 0
+
       - name: Subir hydra-bridge
         uses: actions/upload-artifact@v4
         with:
@@ -106,7 +123,7 @@ jobs:
           } > "$BASE/maven-metadata.xml"
           md5sum "$BASE/maven-metadata.xml" | cut -d' ' -f1 > "$BASE/maven-metadata.xml.md5"
           sha1sum "$BASE/maven-metadata.xml" | cut -d' ' -f1 > "$BASE/maven-metadata.xml.sha1"
-          printf '# Repositorio Maven de HyDra\n\nURL para Sketchware-Pro: https://raw.githubusercontent.com/%s/maven\n\nDependencia: com.guchidevstudio.hydra:hydra-bridge:%s\n' "$GITHUB_REPOSITORY" "$LATEST" > README.md
+          printf '# Repositorio Maven de HyDra\n\nURL para Sketchware-Pro: https://raw.githubusercontent.com/%s/maven\n\nDependencia: com.guchidevstudio.hydra:hydra-bridge:%s\n\nProyecto de prueba con la librería incluida: https://raw.githubusercontent.com/%s/maven/sketchware/HyDraTest.swb\n' "$GITHUB_REPOSITORY" "$LATEST" "$GITHUB_REPOSITORY" > README.md
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "hydra-bridge $LATEST"
           git push -q origin maven
